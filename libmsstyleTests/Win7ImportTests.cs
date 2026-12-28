@@ -13,10 +13,23 @@ namespace libmsstyleTests
     public class Win7ImportTests
     {
         const string W7Aero = @"..\..\..\styles\w7_aero.msstyles";
+        const string VistaAero = @"..\..\..\styles\vista_aero.msstyles";
         const string Win81Aero = @"..\..\..\styles\w81_aero.msstyles";
         const string Win8_8056 = @"..\..\..\styles\w80_8056_aero\aero.msstyles";
         const string Win8_8161 = @"..\..\..\styles\w80_8161_aero\aero.msstyles";
         const string Aero11 = @"..\..\..\styles\aero11_7_clear.msstyles";
+        // Aero11: Vista and the Aero10.1 ports aren't redistributable, so they aren't in the repo.
+        // Point MSSTYLE_AERO11_VISTA / MSSTYLE_AERO10P1_SEVEN / MSSTYLE_AERO10P1_VISTA at them (or
+        // drop them next to aero11_7_clear.msstyles) to run those tests.
+        static string Aero11VistaPath =>
+            Environment.GetEnvironmentVariable("MSSTYLE_AERO11_VISTA") ??
+            @"..\..\..\styles\aero11_vista.msstyles";
+        static string Aero10p1SevenPath =>
+            Environment.GetEnvironmentVariable("MSSTYLE_AERO10P1_SEVEN") ??
+            @"..\..\..\styles\aero10p1_seven.msstyles";
+        static string Aero10p1VistaPath =>
+            Environment.GetEnvironmentVariable("MSSTYLE_AERO10P1_VISTA") ??
+            @"..\..\..\styles\aero10p1_vista.msstyles";
 
         // Shine 2.0 isn't redistributable, so it isn't in the repo. Point MSSTYLE_SHINE at it to run those tests.
         static string ShinePath =>
@@ -909,6 +922,237 @@ namespace libmsstyleTests
             int cursor = 0;
             Assert.ThrowsException<PropertyStreamUnknownBytesException>(() => PropertyStream.ReadNextProperty(data, ref cursor));
             Assert.AreEqual(data.Length, cursor, "the reader must move past bytes it can't read or the load loop spins");
+        }
+
+        // ---- Aero10.1 Seven template (7/8.x path) -------------------------------------------
+        // aero10p1_seven.msstyles isn't redistributable, so it isn't in the repo; see the path
+        // constants at the top. These tests are inconclusive without it.
+
+        [TestMethod]
+        public void Aero10p1SevenTemplateSavedWithoutChangesIsByteIdentical()
+        {
+            if (!File.Exists(Aero10p1SevenPath)) Assert.Inconclusive("Aero10.1 Seven not found at " + Aero10p1SevenPath);
+            string output = Path.Combine(m_dir, "noop10p1.msstyles");
+            using (var s = new VisualStyle())
+            {
+                s.Load(Aero10p1SevenPath);
+                Assert.AreEqual(0, s.LoadDiagnostics.Count, string.Join("\n", s.LoadDiagnostics));
+                s.Save(output);
+            }
+            var v = StyleValidator.ValidateUnchanged(Aero10p1SevenPath, output);
+            Assert.IsTrue(v.Passed, string.Join("\n", v.Errors));
+            CollectionAssert.AreEqual(Variant(Aero10p1SevenPath), Variant(output));
+        }
+
+        [TestMethod]
+        public void StockWin7OntoAero10p1SevenTracesDwmByPixels()
+        {
+            if (!File.Exists(Aero10p1SevenPath)) Assert.Inconclusive("Aero10.1 Seven not found at " + Aero10p1SevenPath);
+            // aero10.1 repacked the stock win7 atlas into a tight layout, so no template rect
+            // equals its stock rect: tracing has to follow the sprite pixels. every part but
+            // the win8+ squeegee reflection map (no win7 sprite) must map, and the template's
+            // own highlight parts 95/96 count as aliases of the win7 highlight sprites.
+            string output = Path.Combine(m_dir, "out", "stock10p1.msstyles");
+            var r = Win7StyleImporter.Run(new Win7ImportOptions
+            {
+                SourcePath = W7Aero,
+                TemplatePath = Aero10p1SevenPath,
+                OutputPath = output,
+                DryRun = false
+            });
+            Assert.AreEqual(ImportStatus.ReadyForVmTest, r.Status, string.Join("\n", r.Errors));
+            Assert.IsFalse(r.Dwm.TemplateAtlasIsStockWin7);
+            Assert.IsTrue(r.Dwm.TemplatePartsTracedByPixels >= 80, "only " + r.Dwm.TemplatePartsTracedByPixels + " parts traced by pixels");
+            Assert.IsFalse(r.Warnings.Any(w => w.Contains("DWMWindow not imported")), string.Join("\n", r.Warnings));
+            CollectionAssert.AreEquivalent(new[] { "SQUEEGEEREFLECTIONMAP" }, r.Dwm.FallbackParts);
+            Assert.IsFalse(r.Counts.ContainsKey("dwm-highlight-kept"), "the template already carries its highlight parts");
+
+            using (var w7 = new VisualStyle())
+            using (var o = new VisualStyle())
+            {
+                w7.Load(W7Aero);
+                o.Load(output);
+                var wm = new SemanticModel(w7);
+                var om = new SemanticModel(o);
+                var srcRect = DwmImport.RectOf(wm.Entries.Single(e => e.ClassName == "DWMWindow" && e.PartName == "LEFTHIGHLIGHTCORNER" && e.PropertyName == "ATLASRECT"));
+                var outRect = DwmImport.RectOf(om.Entries.Single(e => e.ClassName == "DWMWindow" && e.PartId == 95 && e.PropertyName == "ATLASRECT"));
+                var wAtlas = ImageIdentity.Decode(wm.GetResourceBytes("STREAM", wm.Entries.Single(e => e.ClassName == "DWMWindow" && e.PartId == 0 && e.TypeId == (int)IDENTIFIER.DISKSTREAM).ResourceId));
+                var oAtlas = ImageIdentity.Decode(om.GetResourceBytes("STREAM", om.Entries.Single(e => e.ClassName == "DWMWindow" && e.PartId == 0 && e.TypeId == (int)IDENTIFIER.DISKSTREAM).ResourceId));
+                Assert.IsTrue(Win7StyleImporter.NearlyEqual(wAtlas.Crop(srcRect), oAtlas.Crop(outRect), 0),
+                    "template part 95 must show the source's left highlight corner");
+            }
+        }
+
+        // ---- vista sources -------------------------------------------------------------------
+
+        [TestMethod]
+        public void VistaDwmPartTableMatchesStockVista()
+        {
+            // vista numbers DWMWindow like win7 through RIGHTFRAME, then carries a dedicated
+            // RIGHTHIGHLIGHTCORNER at 42 that win7 dropped, shifting the rest by one; it stops
+            // at TOPSHADOW (58). reading stock vista with the win10 table (the old default)
+            // shifted every glyph and frame from part 11 on.
+            using (var s = new VisualStyle())
+            {
+                s.Load(VistaAero);
+                var m = new SemanticModel(s);
+                int PartId(string part) => m.Entries.Single(e =>
+                    e.ClassName == "DWMWindow" && e.PartName == part && e.PropertyName == "ATLASRECT").PartId;
+                Assert.AreEqual(11, PartId("BUTTONCLOSEGLOW"));
+                Assert.AreEqual(12, PartId("BUTTONCLOSEGLYPH96"));
+                Assert.AreEqual(16, PartId("BUTTONGLOW"));
+                Assert.AreEqual(33, PartId("LEFTFRAME"));
+                Assert.AreEqual(34, PartId("LEFTHIGHLIGHTCORNER"));
+                Assert.AreEqual(42, PartId("RIGHTHIGHLIGHTCORNER"));
+                Assert.AreEqual(43, PartId("RIGHTSHADOW"));
+                Assert.AreEqual(44, PartId("SIDEHIGHLIGHT"));
+                Assert.AreEqual(49, PartId("SMALLBUTTONCLOSEGLYPH96"));
+                Assert.AreEqual(56, PartId("TEXTGLOW"));
+                Assert.AreEqual(58, PartId("TOPSHADOW"));
+            }
+        }
+
+        [TestMethod]
+        public void VistaStockIsEmbeddedLikeWin7()
+        {
+            // no BasePath on a vista source must resolve to this exact file, bundled.
+            CollectionAssert.AreEqual(File.ReadAllBytes(VistaAero), File.ReadAllBytes(VistaStockAero.GetPath()));
+        }
+
+        [TestMethod]
+        public void VistaBaseMismatchIsRefused()
+        {
+            // a win7 base under a vista source counts every vista-vs-win7 difference as a
+            // customization (stock vista alone "deletes" 71 template colors that way).
+            var r = Win7StyleImporter.Run(new Win7ImportOptions
+            {
+                SourcePath = VistaAero,
+                BasePath = W7Aero,
+                TemplatePath = Aero11,
+                DryRun = true
+            });
+            Assert.AreEqual(ImportStatus.Blocked, r.Status);
+            Assert.IsTrue(r.Errors.Any(e => e.Contains("stock vista aero")), string.Join("\n", r.Errors));
+        }
+
+        /// <summary>
+        /// A customized vista style synthesized from stock vista aero: a sysmetrics color, a
+        /// QueryBuilder color (a class only vista/aero10.1-vista carry) and a magenta block in
+        /// the close glyph sprite.
+        /// </summary>
+        string MakeCustomVista()
+        {
+            string dir = Path.Combine(m_dir, "src");
+            Directory.CreateDirectory(dir);
+            string path = Path.Combine(dir, "custom-vista.msstyles");
+            using (var s = new VisualStyle())
+            {
+                s.Load(VistaAero);
+                var m = new SemanticModel(s);
+                var windowText = m.Entries.First(e => e.ClassName == "sysmetrics" && e.NameId == (int)IDENTIFIER.WINDOWTEXT);
+                windowText.Property.SetValue((object)Color.FromArgb(255, 12, 34, 56));
+
+                var queryColor = m.Entries
+                    .Where(e => e.ClassName.StartsWith("QueryBuilder") && e.TypeId == (int)IDENTIFIER.COLOR)
+                    .OrderBy(e => e.Key).First();
+                queryColor.Property.SetValue((object)Color.FromArgb(255, 200, 10, 20));
+
+                var atlasEntry = m.Entries.Single(e => e.ClassName == "DWMWindow" && e.TypeId == (int)IDENTIFIER.DISKSTREAM);
+                var glyphRect = DwmImport.RectOf(m.Entries.Single(e =>
+                    e.ClassName == "DWMWindow" && e.PartName == "BUTTONCLOSEGLYPH96" && e.PropertyName == "ATLASRECT"));
+                var atlas = ImageIdentity.Decode(m.GetResourceBytes("STREAM", atlasEntry.ResourceId));
+                for (int y = glyphRect.Y + 4; y < Math.Min(glyphRect.Y + 20, glyphRect.Bottom); ++y)
+                    for (int x = glyphRect.X + 2; x < Math.Min(glyphRect.X + 8, glyphRect.Right); ++x)
+                        atlas.Pixels[y * atlas.Width + x] = 0xFFFF00FF;
+                s.QueueResourceData(atlasEntry.ResourceId, StyleResourceType.Atlas, ImageIdentity.EncodePngVerified(atlas));
+                s.Save(path);
+            }
+            // the source's font strings live in its en-US mui, like the real file.
+            string muiDir = Path.Combine(dir, "en-US");
+            Directory.CreateDirectory(muiDir);
+            File.Copy(VistaAero + ".mui", Path.Combine(muiDir, Path.GetFileName(path) + ".mui"), true);
+            return path;
+        }
+
+        static void AssertCustomVistaCarried(string source, string output)
+        {
+            using (var src = new VisualStyle())
+            using (var o = new VisualStyle())
+            {
+                src.Load(source);
+                o.Load(output);
+                var om = new SemanticModel(o);
+                var windowText = om.Entries.First(e => e.ClassName == "sysmetrics" && e.NameId == (int)IDENTIFIER.WINDOWTEXT);
+                Assert.AreEqual("rgb(12,34,56)", windowText.Value, "the custom sysmetrics color must carry over");
+
+                var sm = new SemanticModel(src);
+                var sRect = DwmImport.RectOf(sm.Entries.Single(e => e.ClassName == "DWMWindow" && e.PartName == "BUTTONCLOSEGLYPH96" && e.PropertyName == "ATLASRECT"));
+                var oRect = DwmImport.RectOf(om.Entries.Single(e => e.ClassName == "DWMWindow" && e.PartName == "BUTTONCLOSEGLYPH96" && e.PropertyName == "ATLASRECT"));
+                var sAtlas = ImageIdentity.Decode(sm.GetResourceBytes("STREAM", sm.Entries.Single(e => e.ClassName == "DWMWindow" && e.PartId == 0 && e.TypeId == (int)IDENTIFIER.DISKSTREAM).ResourceId));
+                var oAtlas = ImageIdentity.Decode(om.GetResourceBytes("STREAM", om.Entries.Single(e => e.ClassName == "DWMWindow" && e.PartId == 0 && e.TypeId == (int)IDENTIFIER.DISKSTREAM).ResourceId));
+                Assert.IsTrue(Win7StyleImporter.NearlyEqual(sAtlas.Crop(sRect), oAtlas.Crop(oRect), 0),
+                    "the custom close glyph sprite must reach the template's BUTTONCLOSEGLYPH96");
+            }
+        }
+
+        [TestMethod]
+        public void VistaImportOntoAero10p1VistaCarriesVistaClassesAndDwm()
+        {
+            if (!File.Exists(Aero10p1VistaPath)) Assert.Inconclusive("Aero10.1 Vista not found at " + Aero10p1VistaPath);
+            string source = MakeCustomVista();
+
+            // no BasePath: the built-in stock vista aero has to be picked from the source platform.
+            string output = Path.Combine(m_dir, "out", "vista-from-10p1.msstyles");
+            var r = Win7StyleImporter.Run(new Win7ImportOptions
+            {
+                SourcePath = source,
+                TemplatePath = Aero10p1VistaPath,
+                OutputPath = output,
+                DryRun = false
+            });
+            Assert.AreEqual(ImportStatus.ReadyForVmTest, r.Status, string.Join("\n", r.Errors));
+            Assert.IsTrue(r.Inputs["base"].Contains("vista"), r.Inputs["base"]);
+            Assert.IsFalse(r.SourceClassesMissingInTarget.Contains("QueryBuilder"),
+                "aero10.1 vista carries the vista-only classes, so their properties must import");
+            var close = r.Dwm.Parts.Single(p => p.TargetPart == "BUTTONCLOSEGLYPH96");
+            Assert.AreEqual("name", close.Method, close.Note);
+            Assert.IsTrue(r.Dwm.TemplatePartsTracedByPixels > 0, "aero10.1's repacked atlas must trace by pixels");
+
+            AssertCustomVistaCarried(source, output);
+            using (var o = new VisualStyle())
+            {
+                o.Load(output);
+                var om = new SemanticModel(o);
+                Assert.IsTrue(om.Entries.Any(e => e.ClassName.StartsWith("QueryBuilder") && e.Value == "rgb(200,10,20)"),
+                    "the custom QueryBuilder color must carry over");
+            }
+        }
+
+        [TestMethod]
+        public void VistaImportOntoAero11VistaReportsMissingVistaClasses()
+        {
+            if (!File.Exists(Aero11VistaPath)) Assert.Inconclusive("Aero11 Vista not found at " + Aero11VistaPath);
+            string source = MakeCustomVista();
+
+            // aero11's vista port dropped the vista-only classes (QueryBuilder and friends):
+            // they stay reported as missing instead of being invented, everything else imports.
+            // its long frame strips (11x1000) match no vista sprite either, so they fall back.
+            string output = Path.Combine(m_dir, "out", "vista-from-aero11.msstyles");
+            var r = Win7StyleImporter.Run(new Win7ImportOptions
+            {
+                SourcePath = source,
+                TemplatePath = Aero11VistaPath,
+                OutputPath = output,
+                DryRun = false
+            });
+            Assert.AreEqual(ImportStatus.ReadyForVmTest, r.Status, string.Join("\n", r.Errors));
+            Assert.IsTrue(r.SourceClassesMissingInTarget.Contains("QueryBuilder"), string.Join(", ", r.SourceClassesMissingInTarget));
+            var close = r.Dwm.Parts.Single(p => p.TargetPart == "BUTTONCLOSEGLYPH96");
+            Assert.AreEqual("name", close.Method, close.Note);
+            CollectionAssert.DoesNotContain(r.Dwm.FallbackParts, "BUTTONCLOSEGLYPH96");
+            CollectionAssert.Contains(r.Dwm.FallbackParts, "LEFTFRAME");
+
+            AssertCustomVistaCarried(source, output);
         }
     }
 }

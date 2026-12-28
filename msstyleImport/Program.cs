@@ -35,12 +35,16 @@ namespace msstyleImport
         {
             Console.Error.WriteLine(
 @"usage:
-  msstyleImport import --source <custom win7.msstyles> --template <working win10.msstyles>
-                       --report <path prefix> [--base <stock win7 aero.msstyles, default: built in>]
+  msstyleImport import --source <custom vista/7/8.x.msstyles> --template <working win10/11.msstyles>
+                       --report <path prefix> [--base <stock aero of the source's generation, default: built in>]
                        [--write --out <candidate.msstyles>]
                        [--prefer-source Class|Part|Prop]... [--exclude Class|Part|Prop]...
                        [--dwm-source auto|unredpilled|redpilled] [--image-tolerance N]
       dry run unless --write is given. reports: <prefix>.json, <prefix>.md, <prefix>.threeway.json
+      --base defaults to the built-in stock aero of the source's generation (stock vista aero for a
+      vista source, stock win7 aero otherwise); a base from the other generation is refused.
+      for a vista source use a vista port as template (Aero10.1: Vista, or Aero11: Vista); for a
+      7/8.x source Aero10.1: Seven. repacked template atlases (Aero10.1) are traced by sprite pixels.
       --dwm-source redpilled uses W8:DWMWindow when the source has it (Redpill builds); default is auto = DWMWindow.
   msstyleImport noop --template <style> --out <copy.msstyles>
       saves the template through libmsstyle without changes and validates the copy against it.

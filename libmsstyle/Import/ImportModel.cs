@@ -20,7 +20,13 @@ namespace libmsstyle.Import
     {
         /// <summary>the customized windows 7 style.</summary>
         public string SourcePath { get; set; }
-        /// <summary>unmodified windows 7 aero, the common ancestor of the source. Empty = the copy built into libmsstyle.</summary>
+        /// <summary>
+        /// Unmodified stock aero of the source's own windows generation (stock vista aero for a
+        /// vista source, stock windows 7 aero for a 7/8.x source), the common ancestor of the
+        /// source. Empty = the copy built into libmsstyle for that generation, picked from the
+        /// source's platform. A supplied base from the other generation is refused: diffing
+        /// across generations counts OS differences as customizations.
+        /// </summary>
         public string BasePath { get; set; }
         /// <summary>known-working windows 10 style; the output is a modified copy of this file.</summary>
         public string TemplatePath { get; set; }
@@ -112,7 +118,7 @@ namespace libmsstyle.Import
         public int TargetPartId { get; set; }
         public string TargetPart { get; set; }
         public string SourcePart { get; set; }
-        /// <summary>name, alias (matched by stock win7 atlas rect), fallback (template sprite kept), none.</summary>
+        /// <summary>name, alias (matched by stock atlas rect or sprite pixels), fallback (template sprite kept), none.</summary>
         public string Method { get; set; }
         public string TargetRect { get; set; }
         public string NewRect { get; set; }
@@ -121,7 +127,14 @@ namespace libmsstyle.Import
 
     public class DwmReport
     {
+        /// <summary>true when the template atlas is pixel-identical to the base (stock) atlas, rect for rect.</summary>
         public bool TemplateAtlasIsStockWin7 { get; set; }
+        /// <summary>
+        /// template rects traced to a base part by sprite pixels instead of by identical rects:
+        /// repacked templates (the Aero10.1 ports) move every sprite, so rect equality never
+        /// matches but the pixels are the stock ones.
+        /// </summary>
+        public int TemplatePartsTracedByPixels { get; set; }
         public bool SourceAtlasChanged { get; set; }
         /// <summary>the source defines a W8:DWMWindow class (a Redpill build with both DWM classes).</summary>
         public bool SourceHasRedpillDwm { get; set; }
@@ -149,7 +162,7 @@ namespace libmsstyle.Import
 
     public class ImportReport
     {
-        public string Tool { get; set; } = "msstyleEditor win7 importer";
+        public string Tool { get; set; } = "msstyleEditor win7/vista importer";
         public string Generated { get; set; } = DateTime.UtcNow.ToString("u");
         public ImportStatus Status { get; set; }
         public string StatusText { get; set; }

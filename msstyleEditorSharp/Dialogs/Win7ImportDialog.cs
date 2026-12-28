@@ -7,13 +7,13 @@ using System.Windows.Forms;
 
 namespace msstyleEditor
 {
-    /// <summary>Shows the outcome of a win7 import: status, warnings, and the full markdown report.</summary>
+    /// <summary>Shows the outcome of a win7/vista import: status, warnings, and the full markdown report.</summary>
     public class Win7ImportDialog : Form
     {
         public Win7ImportDialog(ImportReport report, string reportPath)
         {
             bool ok = report.Status == ImportStatus.ReadyForVmTest;
-            Text = ok ? "Windows 7/8.x style imported" : "Windows 7/8.x import blocked";
+            Text = ok ? "Style imported" : "Import blocked";
             Size = new Size(900, 640);
             StartPosition = FormStartPosition.CenterParent;
             MinimizeBox = false;
@@ -30,7 +30,7 @@ namespace msstyleEditor
                 Height = 70,
                 Padding = new Padding(8),
                 Text = ok
-                    ? $"{applied} properties taken from the Windows 7/8.x style, {kept} kept because the template adapted them for Windows 10, " +
+                    ? $"{applied} properties taken from the imported style, {kept} kept because the template adapted them for Windows 10, " +
                       $"{missing} have no Windows 10 counterpart. DWM frames: {report.Dwm.Parts.Count(p => p.Method == "name" || p.Method == "alias")} sprites mapped, {report.Dwm.FallbackParts.Count} kept from the template.\r\n" +
                       "The result is now open but not saved. Offline checks passed; that isn't a render test, so try it in a VM before using it."
                     : "Nothing was changed. " + string.Join(" ", report.Errors)

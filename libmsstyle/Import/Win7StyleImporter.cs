@@ -7,12 +7,15 @@ using System.Linq;
 namespace libmsstyle.Import
 {
     /// <summary>
-    /// Ports the look of a customized windows 7 style onto a known-working windows 10 style.
+    /// Ports the look of a customized windows 7/8.x or vista style onto a known-working
+    /// windows 10/11 style.
     ///
-    /// Three inputs: the custom style (source), stock win7 aero (base, the common ancestor) and
-    /// the win10 template. Only what the source changed relative to the base is carried over, and
-    /// only where the template still has the stock value. Everything the template adapted for
-    /// win10 stays. The output is a modified copy of the template file: class map, base class map,
+    /// Three inputs: the custom style (source), the stock aero of the source's own windows
+    /// generation (base, the common ancestor: stock vista aero for a vista source, stock win7
+    /// aero for a 7/8.x source) and the win10/11 template (e.g. Aero11 or Aero10.1 ports).
+    /// Only what the source changed relative to the base is carried over, and only where the
+    /// template still has the stock value. Everything the template adapted for win10 stays.
+    /// The output is a modified copy of the template file: class map, base class map,
     /// animation map and every unrelated resource are left byte for byte.
     /// </summary>
     public class Win7StyleImporter
@@ -68,23 +71,37 @@ namespace libmsstyle.Import
             var r = m_report;
             r.DryRun = m_opt.DryRun;
             r.Inputs["source"] = m_opt.SourcePath;
-            r.Inputs["base"] = string.IsNullOrEmpty(m_opt.BasePath) ? "(built-in stock windows 7 aero)" : m_opt.BasePath;
+            r.Inputs["base"] = string.IsNullOrEmpty(m_opt.BasePath) ? "(built-in stock aero, chosen from the source platform)" : m_opt.BasePath;
             r.Inputs["template"] = m_opt.TemplatePath;
 
             string candidate = null;
             try
             {
-                bool builtInBase = string.IsNullOrEmpty(m_opt.BasePath);
-                if (builtInBase) m_opt.BasePath = Win7StockAero.GetPath();
                 CheckPaths();
                 using (var baseStyle = new VisualStyle())
                 using (var sourceStyle = new VisualStyle())
                 using (var target = new VisualStyle())
                 using (var targetInv = new ResourceInventory(m_opt.TemplatePath))
                 {
-                    LoadChecked(baseStyle, m_opt.BasePath, "base", Platform.Win7);
+                    // the source loads first: with no --base, the built-in stock aero of the
+                    // source's own generation is its ancestor (vista sources diff against stock
+                    // vista aero, 7/8.x sources against stock win7 aero).
                     LoadChecked(sourceStyle, m_opt.SourcePath, "source", Platform.Win7, allowWin8: true);
+                    if (string.IsNullOrEmpty(m_opt.BasePath))
+                    {
+                        bool vista = sourceStyle.Platform == Platform.Vista;
+                        m_opt.BasePath = vista ? VistaStockAero.GetPath() : Win7StockAero.GetPath();
+                        r.Inputs["base"] = vista ? "(built-in stock windows vista aero)" : "(built-in stock windows 7 aero)";
+                    }
+                    LoadChecked(baseStyle, m_opt.BasePath, "base", Platform.Win7);
                     LoadChecked(target, m_opt.TemplatePath, "template", Platform.Win10);
+                    // diffing across generations counts OS differences as customizations — including
+                    // deleting template colors the other generation's stock never had — so a
+                    // supplied base has to come from the source's own generation.
+                    if ((sourceStyle.Platform == Platform.Vista) != (baseStyle.Platform == Platform.Vista))
+                    {
+                        r.Errors.Add($"base \"{m_opt.BasePath}\" is a {baseStyle.Platform.ToDisplayString()} style, but the source \"{m_opt.SourcePath}\" is {sourceStyle.Platform.ToDisplayString()}: the base has to be the stock style of the source's own windows generation (stock vista aero for a vista source, stock windows 7 aero for a 7/8.x source).");
+                    }
                     if (r.Errors.Count > 0)
                     {
                         return Finish(null);
@@ -220,7 +237,10 @@ namespace libmsstyle.Import
 
         private void CheckPaths()
         {
-            foreach (var p in new[] { m_opt.SourcePath, m_opt.BasePath, m_opt.TemplatePath })
+            // an empty base means "built in, picked from the source platform once it loads".
+            var inputs = new List<string> { m_opt.SourcePath, m_opt.TemplatePath };
+            if (!string.IsNullOrEmpty(m_opt.BasePath)) inputs.Add(m_opt.BasePath);
+            foreach (var p in inputs)
             {
                 if (string.IsNullOrEmpty(p) || !File.Exists(p))
                     throw new FileNotFoundException($"input style not found: \"{p}\"");
@@ -231,7 +251,7 @@ namespace libmsstyle.Import
 
             string outFull = Path.GetFullPath(m_opt.OutputPath);
             string outDir = Path.GetDirectoryName(outFull);
-            foreach (var p in new[] { m_opt.SourcePath, m_opt.BasePath, m_opt.TemplatePath })
+            foreach (var p in inputs)
             {
                 string full = Path.GetFullPath(p);
                 if (string.Equals(full, outFull, StringComparison.OrdinalIgnoreCase))
@@ -256,14 +276,15 @@ namespace libmsstyle.Import
             // 8.0/8.1 only removed things the three-way merge treats as absent. Anything newer is
             // still refused, because it no longer shares the base's records. Only the source can be
             // an 8.x style; the base stays stock Windows 7 so every source is compared to the same
-            // common ancestor.
+            // common ancestor. A vista source (or vista base) is the mirror case: it diffs against
+            // stock vista aero, and Execute refuses a base from the other generation.
             bool isWin8Source = allowWin8 && (style.Platform == Platform.Win8 || style.Platform == Platform.Win81);
             bool ok = expected == Platform.Win7
                 ? style.Platform == Platform.Win7 || style.Platform == Platform.Vista || isWin8Source
                 : style.Platform == Platform.Win10 || style.Platform == Platform.Win11;
             if (!ok)
             {
-                string expectedText = allowWin8 ? "Windows 7, 8 or 8.1" : expected.ToDisplayString();
+                string expectedText = allowWin8 ? "Windows Vista, 7, 8 or 8.1" : expected.ToDisplayString();
                 m_report.Errors.Add($"{role} \"{path}\" was detected as {style.Platform.ToDisplayString()}, expected {expectedText}.");
             }
             m_report.Notes.Add($"{role}: {style.Platform.ToDisplayString()}, {style.Classes.Count} classes, {style.NumProperties} properties.");

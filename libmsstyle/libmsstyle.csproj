@@ -80,6 +80,7 @@
     <Compile Include="Import\StyleValidator.cs" />
     <Compile Include="Import\Win7StyleImporter.cs" />
     <Compile Include="Import\Win7StockAero.cs" />
+    <Compile Include="Import\VistaStockAero.cs" />
     <Compile Include="Margins.cs" />
     <!-- stock win7 aero, the common ancestor the importer diffs custom win7 styles against. -->
     <EmbeddedResource Include="..\libmsstyleTests\styles\w7_aero.msstyles">
@@ -88,6 +89,14 @@
     <!-- the en-US strings from stock win7's aero.msstyles.mui; these cannot be resolved otherwise. -->
     <EmbeddedResource Include="..\libmsstyleTests\styles\w7_aero.msstyles.mui">
       <LogicalName>libmsstyle.Import.w7_aero.msstyles.mui</LogicalName>
+    </EmbeddedResource>
+    <!-- stock vista aero, the common ancestor the importer diffs custom vista styles against. -->
+    <EmbeddedResource Include="..\libmsstyleTests\styles\vista_aero.msstyles">
+      <LogicalName>libmsstyle.Import.vista_aero.msstyles</LogicalName>
+    </EmbeddedResource>
+    <!-- the en-US strings from stock vista's aero.msstyles.mui; these cannot be resolved otherwise. -->
+    <EmbeddedResource Include="..\libmsstyleTests\styles\vista_aero.msstyles.mui">
+      <LogicalName>libmsstyle.Import.vista_aero.msstyles.mui</LogicalName>
     </EmbeddedResource>
     <Compile Include="Platform.cs" />
     <Compile Include="PropertyStream.cs" />

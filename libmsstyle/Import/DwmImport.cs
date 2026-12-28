@@ -7,16 +7,18 @@ namespace libmsstyle.Import
 {
     /// <summary>
     /// DWMWindow is a single PNG atlas (Common Properties, IMAGEATLAS, DISKSTREAM) plus one
-    /// ATLASRECT per part. Win7 and win10 number the parts differently, so parts are matched by
-    /// name, never by id.
+    /// ATLASRECT per part. Vista, win7 and win10 number the parts differently, so parts are
+    /// matched by name, never by id.
     ///
-    /// The mapping only works because the template's atlas is the stock win7 atlas (checked, not
-    /// assumed): then every template rect is a stock win7 rect and can be traced back to the win7
-    /// part that owns it, even for win10-only parts that reuse a win7 sprite (the DARK glyphs, the
-    /// extra caption button backgrounds 88-91). The source atlas replaces the template atlas and
-    /// each rect is pointed at the source's sprite for the same win7 part. A template sprite that
-    /// can't be traced or whose new geometry doesn't fit is copied over from the template atlas
-    /// unchanged, so no frame/caption/button part is ever guessed.
+    /// A template sprite only maps safely when it can be traced back to a sprite of the base
+    /// (stock) atlas: by identical rect when the template kept the stock atlas unchanged
+    /// (Aero11's ports), or by identical pixels when the template repacked the stock sprites
+    /// into its own atlas layout (Aero10.1's ports, whose atlases are tight repacks). That
+    /// tracing also resolves win10-only parts that reuse a stock sprite (the DARK glyphs, the
+    /// extra caption button backgrounds 88-91, the glow/highlight parts past 91). The source
+    /// atlas replaces the template atlas and each rect is pointed at the source's sprite for
+    /// the same base part. A template sprite that can't be traced is copied over from the
+    /// template atlas unchanged, so no frame/caption/button part is ever guessed.
     /// </summary>
     internal class DwmImport
     {
@@ -44,6 +46,8 @@ namespace libmsstyle.Import
             public Rectangle SourceRect;
             public string Method;
             public string Note;
+            /// <summary>the template sprite matched a base sprite by pixels, not by identical rect (repacked atlas).</summary>
+            public bool TracedByPixels;
         }
 
         public DwmImport(Win7StyleImporter importer)
@@ -156,22 +160,11 @@ namespace libmsstyle.Import
             m_rep.TemplateAtlasIsStockWin7 = Win7StyleImporter.NearlyEqual(tAtlas, bAtlas, 0);
             m_rep.SourceAtlasChanged = !Win7StyleImporter.NearlyEqual(sAtlas, bAtlas, 0);
 
-            if (!m_rep.TemplateAtlasIsStockWin7)
-            {
-                report.Warnings.Add("DWMWindow not imported: the template atlas isn't the stock win7 atlas, so its rects can't be traced to win7 parts. template frames kept.");
-                return;
-            }
-
-            // stock rect -> win7 part names owning it
-            var baseByRect = new Dictionary<string, List<string>>();
-            foreach (var p in b.Values)
-                foreach (var r in p.Rects)
-                {
-                    string k = r.StateId + ":" + RectOf(r);
-                    if (!baseByRect.TryGetValue(k, out var l)) baseByRect[k] = l = new List<string>();
-                    l.Add(p.Name);
-                }
-
+            // A template whose atlas is the base atlas unchanged traces by rect. A repacked
+            // template (Aero10.1's ports move every sprite into a tight atlas, keeping the
+            // stock pixels) traces by sprite pixels instead; anything that matches neither
+            // keeps its template sprite as a fallback below. Only a template with no
+            // traceable parts at all keeps its frames wholesale, via the fallbacks.
             var plans = new List<RectPlan>();
             var srcOfPart = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var tp in t.Values.OrderBy(p => p.Id))
@@ -186,9 +179,15 @@ namespace libmsstyle.Import
                         plan.Note = "empty rect in the template, left alone";
                         continue;
                     }
-                    ResolveSource(plan, b, s, sAtlas);
+                    ResolveSource(plan, b, s, sAtlas, bAtlas, tAtlas);
                     if (plan.Src != null && !srcOfPart.ContainsKey(tp.Name)) srcOfPart[tp.Name] = plan.Src;
                 }
+            }
+
+            m_rep.TemplatePartsTracedByPixels = plans.Count(p => p.TracedByPixels);
+            if (m_rep.TemplatePartsTracedByPixels > 0 && !m_rep.TemplateAtlasIsStockWin7)
+            {
+                report.Notes.Add($"the template DWM atlas is a repacked copy of the base atlas' sprites: {m_rep.TemplatePartsTracedByPixels} template rects traced to base parts by their pixels.");
             }
 
             // parts without a rect still carry colors, glow sizes, border settings...
@@ -316,13 +315,45 @@ namespace libmsstyle.Import
             return kept;
         }
 
-        private void ResolveSource(RectPlan plan, Dictionary<string, PartData> b, Dictionary<string, PartData> s, ArgbImage sAtlas)
+        // base sprite crops, cached per part+state: pixel tracing compares a template sprite
+        // against every same-sized base sprite, and cropping the base atlas repeatedly costs.
+        private readonly Dictionary<string, ArgbImage> m_baseCrops = new Dictionary<string, ArgbImage>();
+
+        private ArgbImage BaseCrop(Dictionary<string, PartData> b, ArgbImage bAtlas, string partName, int state)
+        {
+            string k = partName + "|" + state;
+            if (m_baseCrops.TryGetValue(k, out var crop)) return crop;
+            crop = null;
+            if (b.TryGetValue(partName, out var bp))
+            {
+                var br = bp.Rects.FirstOrDefault(r => r.StateId == state);
+                if (br != null) crop = SafeCrop(bAtlas, RectOf(br));
+            }
+            m_baseCrops[k] = crop;
+            return crop;
+        }
+
+        private bool SpriteMatches(ArgbImage a, ArgbImage b)
+        {
+            return a != null && b != null && a.Width == b.Width && a.Height == b.Height
+                && Win7StyleImporter.NearlyEqual(a, b, m_imp.Options.ImageTolerance);
+        }
+
+        private void ResolveSource(RectPlan plan, Dictionary<string, PartData> b, Dictionary<string, PartData> s,
+            ArgbImage sAtlas, ArgbImage bAtlas, ArgbImage tAtlas)
         {
             int state = plan.Entry.StateId;
             if (KeyPattern.Matches(m_imp.Options.Exclude, Win7StyleImporter.DwmClass, plan.Part.Name, "ATLASRECT"))
             {
                 plan.Method = "fallback";
                 plan.Note = "excluded by rule, template sprite kept";
+                return;
+            }
+            var tCrop = SafeCrop(tAtlas, plan.TargetRect);
+            if (tCrop == null)
+            {
+                plan.Method = "none";
+                plan.Note = "template rect is outside the template atlas, left alone";
                 return;
             }
             if (b.TryGetValue(plan.Part.Name, out var bp))
@@ -333,14 +364,28 @@ namespace libmsstyle.Import
                     plan.Src = bp.Name;
                     plan.Method = "name";
                 }
+                else if (br != null && SpriteMatches(BaseCrop(b, bAtlas, bp.Name, state), tCrop))
+                {
+                    // repacked template: same sprite, different rect. this is the Aero10.1 case.
+                    plan.Src = bp.Name;
+                    plan.Method = "name";
+                    plan.TracedByPixels = true;
+                    plan.Note = "template atlas repacked; sprite pixels match the base's " + bp.Name + " sprite";
+                }
             }
 
             if (plan.Src == null)
             {
+                // alias candidates: base parts sharing this template sprite, either at the
+                // identical rect (stock atlas) or with identical pixels (repacked atlas).
                 var candidates = new List<string>();
                 foreach (var bp2 in b.Values)
-                    foreach (var r in bp2.Rects)
-                        if (r.StateId == state && RectOf(r) == plan.TargetRect) candidates.Add(bp2.Name);
+                {
+                    var br = bp2.Rects.FirstOrDefault(r => r.StateId == state);
+                    if (br == null) continue;
+                    if (RectOf(br) == plan.TargetRect || SpriteMatches(BaseCrop(b, bAtlas, bp2.Name, state), tCrop))
+                        candidates.Add(bp2.Name);
+                }
 
                 var withSource = candidates.Where(n => s.TryGetValue(n, out var sp) && sp.Rects.Any(r => r.StateId == state)).OrderBy(n => n).ToList();
                 if (withSource.Count > 0)
@@ -350,6 +395,7 @@ namespace libmsstyle.Import
                     {
                         plan.Src = chosen;
                         plan.Method = "alias";
+                        plan.TracedByPixels = !b[chosen].Rects.Any(r => r.StateId == state && RectOf(r) == plan.TargetRect);
                         plan.Note = (b.ContainsKey(plan.Part.Name) ? "template moved this part onto the sprite of " : "win10-only part reuses the stock sprite of ")
                             + string.Join("/", withSource);
                         if (b.ContainsKey(plan.Part.Name))
@@ -362,7 +408,7 @@ namespace libmsstyle.Import
                     else
                     {
                         plan.Method = "fallback";
-                        plan.Note = "ambiguous: stock rect shared by " + string.Join("/", withSource) + " and the source gave them different sprites";
+                        plan.Note = "ambiguous: stock sprite shared by " + string.Join("/", withSource) + " and the source gave them different sprites";
                         return;
                     }
                 }
@@ -371,7 +417,7 @@ namespace libmsstyle.Import
             if (plan.Src == null)
             {
                 plan.Method = "fallback";
-                plan.Note = "no win7 part owns this rect in the stock atlas";
+                plan.Note = "no base part owns this rect or sprite in the stock atlas";
                 return;
             }
 

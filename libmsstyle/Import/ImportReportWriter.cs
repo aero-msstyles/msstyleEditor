@@ -21,7 +21,7 @@ namespace libmsstyle.Import
         public static string ToMarkdown(ImportReport r)
         {
             var sb = new StringBuilder();
-            sb.AppendLine("# Windows 7 style import report");
+            sb.AppendLine("# Windows 7/Vista style import report");
             sb.AppendLine();
             sb.AppendLine($"Status: **{r.Status}** ({(r.DryRun ? "dry run" : "write")}). {r.StatusText}");
             sb.AppendLine();
@@ -49,23 +49,25 @@ namespace libmsstyle.Import
             sb.AppendLine("|---|---:|");
             foreach (var kv in r.ThreeWaySummary.OrderBy(k => k.Key)) sb.AppendLine($"| {kv.Key} | {kv.Value} |");
             sb.AppendLine();
-            sb.AppendLine("`source-changed`: source differs from stock win7. `template-adapted`: template differs from stock win7. `conflict`: both. `win7-only`: no such record in the template. Full list in the `.threeway.json` file.");
+            sb.AppendLine("`source-changed`: source differs from the base (stock aero of the source's generation). `template-adapted`: template differs from the base. `conflict`: both. `win7-only`: no such record in the template. Full list in the `.threeway.json` file.");
             sb.AppendLine();
 
             var d = r.Dwm;
             sb.AppendLine("## DWMWindow");
             sb.AppendLine();
-            sb.AppendLine($"- template atlas is the stock win7 atlas: {d.TemplateAtlasIsStockWin7}");
+            sb.AppendLine($"- template atlas is the base atlas unchanged: {d.TemplateAtlasIsStockWin7}");
+            if (d.TemplatePartsTracedByPixels > 0)
+                sb.AppendLine($"- template parts traced by sprite pixels (repacked atlas): {d.TemplatePartsTracedByPixels}");
             sb.AppendLine($"- source has W8:DWMWindow (redpill): {d.SourceHasRedpillDwm}");
             sb.AppendLine($"- DWM images taken from: {d.SourceDwmClass ?? "DWMWindow"} ({d.SourceDwmChoice ?? "default"})");
-            sb.AppendLine($"- source atlas differs from stock: {d.SourceAtlasChanged} ({d.SourceAtlasSize})");
+            sb.AppendLine($"- source atlas differs from the base: {d.SourceAtlasChanged} ({d.SourceAtlasSize})");
             sb.AppendLine($"- atlas stream: template {d.TemplateAtlasId} -> output {d.NewAtlasId} ({d.NewAtlasSize}{(d.AtlasReencoded ? ", re-encoded with kept template sprites" : ", source bytes unchanged")})");
-            sb.AppendLine($"- win7-only parts dropped: {(d.Win7OnlyParts.Count == 0 ? "none" : string.Join(", ", d.Win7OnlyParts))}");
+            sb.AppendLine($"- base-only parts dropped: {(d.Win7OnlyParts.Count == 0 ? "none" : string.Join(", ", d.Win7OnlyParts))}");
             sb.AppendLine($"- template sprites kept (fallback): {(d.FallbackParts.Count == 0 ? "none" : string.Join(", ", d.FallbackParts.Distinct()))}");
             sb.AppendLine();
             if (d.Parts.Count > 0)
             {
-                sb.AppendLine("| id | template part | from win7 part | method | template rect | new rect | note |");
+                sb.AppendLine("| id | template part | from base part | method | template rect | new rect | note |");
                 sb.AppendLine("|---:|---|---|---|---|---|---|");
                 foreach (var p in d.Parts)
                     sb.AppendLine($"| {p.TargetPartId} | {p.TargetPart} | {p.SourcePart} | {p.Method} | {Rect(p.TargetRect)} | {Rect(p.NewRect)} | {p.Note} |");
@@ -91,7 +93,7 @@ namespace libmsstyle.Import
                 sb.AppendLine();
             }
 
-            List("Inheritance differences (win7 vs template, informational)", r.InheritanceDifferences, sb);
+            List("Inheritance differences (base vs template, informational)", r.InheritanceDifferences, sb);
             List("States that keep template-only images (mostly 192-384 dpi variants the win7 source never had)", r.TemplateOnlyImages, sb);
             List("Source classes missing in the template", r.SourceClassesMissingInTarget, sb);
             List("Notes", r.Notes, sb);
@@ -102,7 +104,7 @@ namespace libmsstyle.Import
             if (interesting.Count == 0) sb.AppendLine("none");
             else
             {
-                sb.AppendLine("| class | part | state | property | action | reason | win7 | source | template |");
+                sb.AppendLine("| class | part | state | property | action | reason | base | source | template |");
                 sb.AppendLine("|---|---|---:|---|---|---|---|---|---|");
                 foreach (var x in interesting)
                     sb.AppendLine($"| {x.Class} | {x.Part} | {x.State} | {x.Property} | {x.Action} | {x.Reason} | {x.Base} | {x.Source} | {x.Target} |");

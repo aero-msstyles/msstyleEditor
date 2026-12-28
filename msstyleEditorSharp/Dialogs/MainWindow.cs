@@ -1144,13 +1144,13 @@ namespace msstyleEditor
         {
             if (m_style == null || (m_style.Platform != Platform.Win10 && m_style.Platform != Platform.Win11))
             {
-                MessageBox.Show(this, "Open the Windows 10 style to import into first (e.g. an Aero 7 port that already works on your system).",
-                    "Import Windows 7/8.x style", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, "Open the Windows 10/11 style to import into first (for example Aero10.1: Seven for a Windows 7/8.x style, or Aero10.1: Vista / Aero11: Vista for a Windows Vista style, that already works on your system).",
+                    "Import Windows 7/8.x/Vista style", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
             string source;
-            using (var ofd = new OpenFileDialog { Title = "Windows 7/8.x style to import", Filter = "Visual Style (*.msstyles)|*.msstyles" })
+            using (var ofd = new OpenFileDialog { Title = "Windows 7/8.x/Vista style to import", Filter = "Visual Style (*.msstyles)|*.msstyles" })
             {
                 if (ofd.ShowDialog(this) != DialogResult.OK) return;
                 source = ofd.FileName;
@@ -1181,7 +1181,8 @@ namespace msstyleEditor
             string name = Path.GetFileNameWithoutExtension(m_style.Path);
             string snapshot = Path.Combine(work, "template", name + ".msstyles");
             string candidate = Path.Combine(work, "out", name + "-win7import.msstyles");
-            // base stays empty: the importer uses the stock win7 aero compiled into libmsstyle.
+            // base stays empty: the importer uses the built-in stock aero of the source's own
+            // generation (stock vista aero for a vista source, stock win7 aero otherwise).
             var opt = new libmsstyle.Import.Win7ImportOptions
             {
                 SourcePath = source,

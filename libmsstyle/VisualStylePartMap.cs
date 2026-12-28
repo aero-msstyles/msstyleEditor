@@ -498,6 +498,75 @@ namespace libmsstyle
             new VisualStylePartEntry(71, "BOTTOMFRAMESQUEEGEENOSHADOW", VisualStyleStates.STATES_WINDOW_FRAME_GEN ),
         };
 
+        // Parts for Vista: the win7 numbering through RIGHTFRAME (41), then a dedicated
+        // RIGHTHIGHLIGHTCORNER at 42 that win7 dropped (win7 flips the left corner instead),
+        // which shifts every later part by one; vista stops at TOPSHADOW (58) — the win7
+        // squeegee/glass parts 58+ don't exist there. Verified against stock vista aero
+        // (6.0.6002.18005): same rect sizes, sizing margins and opacity states as win7's
+        // entries, plus the extra 228x350 mirrored highlight corner at 42.
+        public static readonly List<VisualStylePartEntry> PARTS_DWMWINDOW_VISTA = new List<VisualStylePartEntry>()
+        {
+            new VisualStylePartEntry(0, "Common Properties", VisualStyleStates.STATES_COMMON_DEFAULT ),
+            new VisualStylePartEntry(1, "BOTTOMFRAME", VisualStyleStates.STATES_WINDOW_FRAME_GEN ),
+            new VisualStylePartEntry(2, "BOTTOMSHADOW", VisualStyleStates.STATES_WINDOW_FRAME_GEN ),
+            new VisualStylePartEntry(3, "BUTTONACTIVECAPTION", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(4, "BUTTONINACTIVECAPTION", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(5, "BUTTONACTIVECAPTIONEND", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(6, "BUTTONINACTIVECAPTIONEND", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(7, "BUTTONACTIVECLOSE", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(8, "BUTTONINACTIVECLOSE", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(9, "BUTTONACTIVECLOSEALONE", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(10, "BUTTONINACTIVECLOSEALONE", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(11, "BUTTONCLOSEGLOW", VisualStyleStates.STATES_COMMON_DEFAULT ),
+            new VisualStylePartEntry(12, "BUTTONCLOSEGLYPH96", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(13, "BUTTONCLOSEGLYPH120", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(14, "BUTTONCLOSEGLYPH144", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(15, "BUTTONCLOSEGLYPH192", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(16, "BUTTONGLOW", VisualStyleStates.STATES_COMMON_DEFAULT ),
+            new VisualStylePartEntry(17, "BUTTONHELPGLYPH96", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(18, "BUTTONHELPGLYPH120", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(19, "BUTTONHELPGLYPH144", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(20, "BUTTONHELPGLYPH192", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(21, "BUTTONMAXGLYPH96", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(22, "BUTTONMAXGLYPH120", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(23, "BUTTONMAXGLYPH144", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(24, "BUTTONMAXGLYPH192", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(25, "BUTTONMINGLYPH96", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(26, "BUTTONMINGLYPH120", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(27, "BUTTONMINGLYPH144", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(28, "BUTTONMINGLYPH192", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(29, "BUTTONRESTOREGLYPH96", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(30, "BUTTONRESTOREGLYPH120", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(31, "BUTTONRESTOREGLYPH144", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(32, "BUTTONRESTOREGLYPH192", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(33, "LEFTFRAME", VisualStyleStates.STATES_WINDOW_FRAME_GEN ),
+            new VisualStylePartEntry(34, "LEFTHIGHLIGHTCORNER", VisualStyleStates.STATES_WINDOW_FRAME_GEN ),
+            new VisualStylePartEntry(35, "LEFTSHADOW", VisualStyleStates.STATES_WINDOW_FRAME_GEN ),
+            new VisualStylePartEntry(36, "FLIP3DBOTTOMFRAME", VisualStyleStates.STATES_COMMON_DEFAULT ),
+            new VisualStylePartEntry(37, "FLIP3DLEFTFRAME", VisualStyleStates.STATES_COMMON_DEFAULT ),
+            new VisualStylePartEntry(38, "FLIP3DRIGHTFRAME", VisualStyleStates.STATES_COMMON_DEFAULT ),
+            new VisualStylePartEntry(39, "FLIP3DTOPFRAME", VisualStyleStates.STATES_COMMON_DEFAULT ),
+            new VisualStylePartEntry(40, "REFLECTIONMAP", VisualStyleStates.STATES_COMMON_DEFAULT ),
+            new VisualStylePartEntry(41, "RIGHTFRAME", VisualStyleStates.STATES_WINDOW_FRAME_GEN ),
+            new VisualStylePartEntry(42, "RIGHTHIGHLIGHTCORNER", VisualStyleStates.STATES_WINDOW_FRAME_GEN ),
+            new VisualStylePartEntry(43, "RIGHTSHADOW", VisualStyleStates.STATES_WINDOW_FRAME_GEN ),
+            new VisualStylePartEntry(44, "SIDEHIGHLIGHT", VisualStyleStates.STATES_COMMON_DEFAULT ),
+            new VisualStylePartEntry(45, "SMALLBOTTOMFRAME", VisualStyleStates.STATES_WINDOW_FRAME_GEN ),
+            new VisualStylePartEntry(46, "SMALLBUTTONACTIVECLOSE", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(47, "SMALLBUTTONINACTIVECLOSE", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(48, "SMALLBUTTONCLOSEGLOW", VisualStyleStates.STATES_COMMON_DEFAULT ),
+            new VisualStylePartEntry(49, "SMALLBUTTONCLOSEGLYPH96", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(50, "SMALLBUTTONCLOSEGLYPH120", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(51, "SMALLBUTTONCLOSEGLYPH144", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(52, "SMALLBUTTONCLOSEGLYPH192", VisualStyleStates.STATES_WINDOW_BTN_AND_THUMB ),
+            new VisualStylePartEntry(53, "SMALLLEFTFRAME", VisualStyleStates.STATES_WINDOW_FRAME_GEN ),
+            new VisualStylePartEntry(54, "SMALLRIGHTFRAME", VisualStyleStates.STATES_WINDOW_FRAME_GEN ),
+            new VisualStylePartEntry(55, "SMALLTOPFRAME", VisualStyleStates.STATES_WINDOW_FRAME_GEN ),
+            new VisualStylePartEntry(56, "TEXTGLOW", VisualStyleStates.STATES_COMMON_DEFAULT ),
+            new VisualStylePartEntry(57, "TOPFRAME", VisualStyleStates.STATES_WINDOW_FRAME_GEN ),
+            new VisualStylePartEntry(58, "TOPSHADOW", VisualStyleStates.STATES_WINDOW_FRAME_GEN ),
+        };
+
         // Definitive parts for Win 8.1, using the real names from the PDBs
         public static readonly List<VisualStylePartEntry> PARTS_DWMWINDOW_WIN81 = new List<VisualStylePartEntry>()
         {
@@ -1351,6 +1420,10 @@ namespace libmsstyle
             {
                 switch (platform)
                 {
+                    case Platform.Vista:
+                        {
+                            return VisualStyleParts.PARTS_DWMWINDOW_VISTA;
+                        }
                     case Platform.Win7:
                         {
                             return VisualStyleParts.PARTS_DWMWINDOW_WIN7;
